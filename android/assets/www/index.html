@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>喜茶库存监控</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- 顶部栏 -->
+  <header class="m-header">
+    <div class="m-header-left">
+      <span class="m-brand-mark" aria-hidden="true">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 7h14l-1.4 11.4a2 2 0 0 1-2 1.6H8.4a2 2 0 0 1-2-1.6L5 7z"/>
+          <path d="M4 7h16"/>
+          <path d="M12 3v4"/>
+          <path d="M8.5 11.5h7"/>
+        </svg>
+      </span>
+      <span class="m-title" id="header-title">特定门店蹲守</span>
+    </div>
+    <div class="m-header-right">
+      <button class="m-pill-btn" id="btn-notify-toggle" title="补货时弹出系统通知" hidden>
+        <span class="pill-dot" id="notify-dot"></span>
+        <span id="notify-label">提醒关</span>
+      </button>
+      <button class="btn-primary btn-xs" id="btn-open-create">+ 新建</button>
+    </div>
+  </header>
+
+  <!-- 主内容区 -->
+  <main class="m-main">
+    <!-- ==================== Tab 1: 特定门店蹲守 ==================== -->
+    <section id="tab-watch" class="m-view active">
+      <div class="m-summary-strip" id="watch-summary-strip">
+        <span id="tasks-summary-text">暂无监控任务</span>
+        <span class="m-service-tag" id="service-state-tag" hidden>后台保活中</span>
+      </div>
+
+      <div id="tasks-list" class="m-card-stack">
+        <div class="m-empty">
+          <div class="m-empty-title">暂无门店蹲守任务</div>
+          <div class="m-empty-desc">点击右上角「+ 新建」，选择 1 家或多家特定门店及商品/关键词，支持 1s–3600s 自由调频。</div>
+          <button class="btn-primary" id="btn-empty-create" style="margin-top:14px">新建蹲守任务</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== Tab 2: 全城扫货 ==================== -->
+    <section id="tab-scan" class="m-view">
+      <div class="m-card scan-form-card">
+        <div class="m-grid-2">
+          <div>
+            <label class="m-label">省份</label>
+            <select id="s-province" class="m-input"></select>
+          </div>
+          <div>
+            <label class="m-label">城市</label>
+            <select id="s-city" class="m-input"></select>
+          </div>
+        </div>
+
+        <div class="m-field">
+          <label class="m-label">商品关键词（空格或逗号分隔）</label>
+          <input id="s-keywords" class="m-input" type="text" placeholder="如：联名 套餐 斜挎包 贴纸 小卡" />
+        </div>
+
+        <div class="m-chips-block" id="s-selected-products-wrap" hidden>
+          <div class="m-sub-label">已锁定精确商品 ID</div>
+          <div class="m-chips" id="s-selected-products"></div>
+        </div>
+
+        <div class="m-grid-2">
+          <div>
+            <label class="m-label">分类限定</label>
+            <select id="s-kind" class="m-input">
+              <option value="all">全部商品</option>
+              <option value="combo">仅套餐</option>
+              <option value="merch">仅周边 / 活动</option>
+              <option value="drink">仅饮品</option>
+              <option value="topping">仅加料 / 小料</option>
+            </select>
+          </div>
+          <div>
+            <label class="m-label">并发 / 定时</label>
+            <div class="m-inline-pair">
+              <select id="s-concurrency" class="m-input">
+                <option value="2">2并发</option>
+                <option value="4" selected>4并发</option>
+                <option value="6">6并发</option>
+              </select>
+              <select id="s-repeat" class="m-input">
+                <option value="0" selected>单次</option>
+                <option value="180">3分复扫</option>
+                <option value="300">5分复扫</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="m-field">
+          <div class="m-label-row">
+            <label class="m-label" style="margin:0">区县范围（默认全市）</label>
+            <button type="button" class="btn-ghost btn-xs" id="btn-sample-menu">看样本店菜单</button>
+          </div>
+          <div class="m-chips m-district-scroll" id="s-districts"></div>
+        </div>
+
+        <div class="m-check-bar">
+          <label class="m-check"><input type="checkbox" id="s-only-open" checked /><span>仅扫营业中</span></label>
+          <label class="m-check"><input type="checkbox" id="s-match-all" /><span>多词全命中</span></label>
+        </div>
+
+        <div class="m-scan-actions">
+          <button class="btn-secondary" id="btn-stop-scan" hidden>停止扫描</button>
+          <button class="btn-primary btn-grow" id="btn-start-scan">开始全城扫描</button>
+        </div>
+      </div>
+
+      <!-- 扫描进度条 -->
+      <div class="m-card m-progress-card">
+        <div class="m-progress-msg" id="scan-message">选择城市与关键词后开始扫描</div>
+        <div class="m-progress-track">
+          <div class="m-progress-fill" id="scan-progress-fill" style="width:0%"></div>
+        </div>
+        <div class="m-metrics-row">
+          <span>进度 <strong id="m-progress">0/0</strong></span>
+          <span class="m-ok">有货 <strong id="m-avail">0</strong></span>
+          <span>售罄 <strong id="m-sold">0</strong></span>
+          <span>用时 <strong id="m-elapsed">0.0s</strong></span>
+        </div>
+      </div>
+
+      <!-- 结果筛选条 -->
+      <div class="m-results-bar">
+        <div class="m-segmented" id="scan-result-filter">
+          <button class="m-seg-btn active" data-filter="available">仅看有货</button>
+          <button class="m-seg-btn" data-filter="all">全部命中</button>
+          <button class="m-seg-btn" data-filter="sold_out">售罄</button>
+        </div>
+        <button class="btn-secondary btn-xs" id="btn-copy-results" disabled>复制清单</button>
+      </div>
+
+      <div class="m-field" style="margin-bottom:10px">
+        <input id="s-result-search" class="m-input" type="text" placeholder="在结果中筛选店名、区县或商品名..." />
+      </div>
+
+      <div id="scan-results-list" class="m-card-stack">
+        <div class="m-empty-compact">尚未开始扫描</div>
+      </div>
+    </section>
+
+    <!-- ==================== Tab 3: 变更记录 ==================== -->
+    <section id="tab-events" class="m-view">
+      <div class="m-summary-strip">
+        <span id="events-summary-text">最近状态变更</span>
+        <button class="btn-ghost btn-xs" id="btn-clear-events">清空记录</button>
+      </div>
+      <div id="events-list" class="m-card-stack">
+        <div class="m-empty-compact">检测到“售罄/未上架 → 重新上架”或“有货 → 售罄”时将记录于此。</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 底部固定导航 -->
+  <nav class="m-tabbar" role="tablist">
+    <button class="m-tab active" data-tab="watch" role="tab">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9"/>
+        <polyline points="12 7 12 12 15.5 14"/>
+      </svg>
+      <span>门店蹲守</span>
+      <span class="m-tab-badge" id="running-count-badge" hidden>0</span>
+    </button>
+    <button class="m-tab" data-tab="scan" role="tab">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="7"/>
+        <line x1="20" y1="20" x2="16.2" y2="16.2"/>
+      </svg>
+      <span>全城扫货</span>
+      <span class="m-tab-dot" id="scan-running-dot" hidden></span>
+    </button>
+    <button class="m-tab" data-tab="events" role="tab">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 6h16M4 12h16M4 18h10"/>
+      </svg>
+      <span>变更记录</span>
+      <span class="m-tab-badge" id="events-count-badge" hidden>0</span>
+    </button>
+  </nav>
+
+  <!-- ==================== 全屏弹层：新建蹲守任务 ==================== -->
+  <div class="m-sheet" id="create-sheet" hidden>
+    <div class="m-sheet-header">
+      <h3>新建特定门店蹲守</h3>
+      <button class="btn-ghost btn-sm" id="btn-close-create">关闭</button>
+    </div>
+    <div class="m-sheet-body">
+      <div class="m-section">
+        <label class="m-label">1. 选择目标门店（可多选）</label>
+        <div class="m-grid-2">
+          <select id="w-province" class="m-input"></select>
+          <select id="w-city" class="m-input"></select>
+        </div>
+        <div class="m-search-row">
+          <input id="w-shop-search" class="m-input" type="text" placeholder="搜索店名、区县或地址..." />
+          <button class="btn-secondary btn-sm" id="w-refresh-shops">刷新</button>
+        </div>
+        <div class="m-shop-picker" id="w-shop-list">
+          <div class="m-empty-compact">加载门店中...</div>
+        </div>
+        <div class="m-chips-block" id="w-selected-shops-wrap" hidden>
+          <div class="m-sub-label">已选门店（<span id="w-selected-shops-count">0</span>）</div>
+          <div class="m-chips" id="w-selected-shops"></div>
+        </div>
+      </div>
+
+      <div class="m-section">
+        <label class="m-label">2. 监控商品或关键词</label>
+        <div class="m-chips-block" id="w-selected-products-wrap" hidden>
+          <div class="m-sub-label">已从菜单点选的商品</div>
+          <div class="m-chips" id="w-selected-products"></div>
+        </div>
+        <input id="w-keywords" class="m-input" type="text" placeholder="关键词（未上架商品用此捕获，空格/逗号分隔）" />
+        <div class="m-hint">点击上方门店右侧「看菜单」可直接勾选本店商品；若商品已下架请填关键词。</div>
+
+        <details class="m-details">
+          <summary>高级选项（排除词 / 任务名称）</summary>
+          <div class="m-details-body">
+            <input id="w-exclude" class="m-input" type="text" placeholder="排除词（可选，如：纸袋 保温袋）" />
+            <label class="m-check"><input type="checkbox" id="w-match-all" /><span>多关键词全部命中（默认任一命中）</span></label>
+            <input id="w-task-name" class="m-input" type="text" placeholder="自定义任务名称（留空自动生成）" />
+          </div>
+        </details>
+      </div>
+
+      <div class="m-section">
+        <label class="m-label">3. 问询频率（默认 30 秒，最低 1 秒）</label>
+        <div class="m-presets" id="w-interval-presets">
+          <button type="button" class="m-chip-btn" data-sec="1">1s</button>
+          <button type="button" class="m-chip-btn" data-sec="5">5s</button>
+          <button type="button" class="m-chip-btn" data-sec="15">15s</button>
+          <button type="button" class="m-chip-btn active" data-sec="30">30s</button>
+          <button type="button" class="m-chip-btn" data-sec="60">60s</button>
+          <div class="m-custom-sec">
+            <input id="w-interval" class="m-input m-input-num" type="number" inputmode="numeric" min="1" max="3600" value="30" />
+            <span>秒</span>
+          </div>
+        </div>
+        <div class="m-hint" id="w-freq-hint" hidden>高频模式已内置限流自动退避，建议仅对少数重点门店短时开启。</div>
+      </div>
+    </div>
+    <div class="m-sheet-footer">
+      <button class="btn-primary btn-full" id="btn-create-task">创建并开始监控</button>
+    </div>
+  </div>
+
+  <!-- ==================== 全屏弹层：门店实时菜单 ==================== -->
+  <div class="m-sheet" id="menu-sheet" hidden>
+    <div class="m-sheet-header">
+      <div class="m-sheet-title-wrap">
+        <h3 id="drawer-shop-name">门店菜单</h3>
+        <div class="m-sheet-sub" id="drawer-shop-meta"></div>
+      </div>
+      <button class="btn-ghost btn-sm" id="btn-close-menu">关闭</button>
+    </div>
+    <div class="m-menu-toolbar">
+      <input id="drawer-search" class="m-input" type="text" placeholder="搜索本店商品名称或标签..." />
+      <div class="m-segmented" id="drawer-filter">
+        <button class="m-seg-btn active" data-filter="all">全部</button>
+        <button class="m-seg-btn" data-filter="available">有货</button>
+        <button class="m-seg-btn" data-filter="sold_out">售罄</button>
+        <button class="m-seg-btn" data-filter="special">套餐·周边</button>
+      </div>
+    </div>
+    <div class="m-sheet-body" id="drawer-body">
+      <div class="m-empty-compact">加载菜单中...</div>
+    </div>
+  </div>
+
+  <div class="m-toast-host" id="toast-host"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

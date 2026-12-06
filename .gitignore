@@ -1,0 +1,21 @@
+# Runtime user data, caches & logs
+data/
+dist/
+__pycache__/
+*.py[cod]
+*.log
+
+# Local shortcuts & release binaries
+*.lnk
+*.apk
+*.idsig
+*.zip
+
+# Android build intermediates & signing keystores (NEVER commit private keys)
+android/build/
+android/*.keystore
+android/*.jks
+
+# OS clutter
+.DS_Store
+Thumbs.db
