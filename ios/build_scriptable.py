@@ -1068,43 +1068,59 @@ function safeJsonForEval(obj) {
 async function runScriptableApp() {
   const wv = new WebView();
   let alive = true;
+  let evalChain = Promise.resolve();
+
+  function safeEval(js) {
+    if (!alive) return Promise.resolve(null);
+    evalChain = evalChain
+      .then(() => (alive ? wv.evaluateJavaScript(js, false) : null))
+      .catch(() => null);
+    return evalChain;
+  }
 
   const engine = createEngine((type, data) => {
     if (!alive) return;
-    const js = `if(window.__onNativeEvent){window.__onNativeEvent(${JSON.stringify(type)},${safeJsonForEval(data)});}`;
-    wv.evaluateJavaScript(js).catch(() => {});
+    const js = `if(window.__onNativeEvent){window.__onNativeEvent(${JSON.stringify(type)},${safeJsonForEval(data)});}"ok";`;
+    safeEval(js);
   });
 
   let draining = false;
+  let drainAgain = false;
   async function drainOutbox() {
-    if (draining || !alive) return;
+    if (!alive) return;
+    if (draining) {
+      drainAgain = true;
+      return;
+    }
     draining = true;
     try {
-      while (alive) {
-        const raw = await wv.evaluateJavaScript(
-          "(() => { const q = window.__bridgeOutbox || []; window.__bridgeOutbox = []; return JSON.stringify(q); })()"
+      do {
+        drainAgain = false;
+        const raw = await safeEval(
+          "(function(){var q=window.__bridgeOutbox||[];if(!q.length)return '';window.__bridgeOutbox=[];return JSON.stringify(q);})()"
         );
-        const batch = JSON.parse(raw || "[]");
+        if (!raw) break;
+        let batch = [];
+        try { batch = JSON.parse(raw); } catch (_) { batch = []; }
         if (!batch.length) break;
         for (const item of batch) {
           engine
             .dispatch(item.action, item.params || {})
             .then((res) => {
               if (!alive) return;
-              return wv.evaluateJavaScript(
-                `if(window.__onNativeResponse){window.__onNativeResponse(${item.id},true,${safeJsonForEval(res)});}`
+              return safeEval(
+                `if(window.__onNativeResponse){window.__onNativeResponse(${item.id},true,${safeJsonForEval(res)});}"ok";`
               );
             })
             .catch((err) => {
               if (!alive) return;
               const payload = { error: (err && err.message) || String(err) };
-              return wv.evaluateJavaScript(
-                `if(window.__onNativeResponse){window.__onNativeResponse(${item.id},false,${safeJsonForEval(payload)});}`
+              return safeEval(
+                `if(window.__onNativeResponse){window.__onNativeResponse(${item.id},false,${safeJsonForEval(payload)});}"ok";`
               );
             });
         }
-      }
-    } catch (_) {
+      } while (alive && drainAgain);
     } finally {
       draining = false;
     }
@@ -1113,25 +1129,50 @@ async function runScriptableApp() {
   wv.shouldAllowRequest = (request) => {
     const url = (request && request.url) || "";
     if (url.startsWith("heytea-bridge://")) {
-      drainOutbox();
+      scheduleAfter(10, () => { drainOutbox(); });
       return false;
     }
     return true;
   };
 
-  await wv.loadHTML(INLINE_HTML, "https://localhost/");
-  await wv.present(true);
-  alive = false;
-  engine.shutdown();
-  if (typeof Script !== "undefined" && typeof Script.complete === "function") {
-    Script.complete();
+  let heartbeatCancel = null;
+  function startHeartbeat() {
+    if (!alive) return;
+    heartbeatCancel = scheduleAfter(350, () => {
+      if (!alive) return;
+      drainOutbox();
+      startHeartbeat();
+    });
+  }
+
+  try {
+    await wv.loadHTML(INLINE_HTML);
+    drainOutbox();
+    startHeartbeat();
+    await wv.present(true);
+  } catch (err) {
+    if (typeof Alert !== "undefined") {
+      const a = new Alert();
+      a.title = "页面启动失败";
+      a.message = String((err && err.message) || err);
+      a.addAction("确定");
+      await a.present();
+    }
+    throw err;
+  } finally {
+    alive = false;
+    if (heartbeatCancel) heartbeatCancel();
+    engine.shutdown();
+    if (typeof Script !== "undefined" && typeof Script.complete === "function") {
+      Script.complete();
+    }
   }
 }
 
-if (typeof module !== "undefined" && module.exports) {
-  module.exports = { createEngine, INLINE_HTML };
-} else {
-  runScriptableApp();
+if (IS_SCRIPTABLE_HOST) {
+  await runScriptableApp();
+} else if (typeof module !== "undefined" && module.exports) {
+  module.exports = { createEngine, INLINE_HTML, runScriptableApp };
 }
 '''
 

@@ -19,11 +19,7 @@
       flushScheduled = false;
       if (!window.__bridgeOutbox || !window.__bridgeOutbox.length) return;
       try {
-        const frame = document.createElement("iframe");
-        frame.style.display = "none";
-        frame.src = "heytea-bridge://flush?t=" + Date.now();
-        document.documentElement.appendChild(frame);
-        setTimeout(() => frame.remove(), 80);
+        window.location.href = "heytea-bridge://flush?t=" + Date.now();
       } catch {}
     }, 0);
   }
