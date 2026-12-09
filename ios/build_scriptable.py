@@ -18,9 +18,9 @@ def build_inline_html() -> str:
     html = html.replace('<link rel="apple-touch-icon" href="apple-touch-icon.png" />\n', "")
     html = html.replace('<link rel="manifest" href="manifest.webmanifest" />\n', "")
 
-    # Force light color-scheme & explicit warm background so iOS Dark Mode never paints a black WKWebView
+    # Explicit light/dark CSS variables prevent unstyled iOS Dark Mode blackouts while supporting theme toggle
     ios_head_patch = (
-        '<meta name="color-scheme" content="light only" />\n'
+        '<meta name="color-scheme" content="light dark" />\n'
         "  <script>\n"
         "    window.__IOS_SCRIPTABLE__ = true;\n"
         "    window.__bridgeOutbox = [];\n"
@@ -33,7 +33,7 @@ def build_inline_html() -> str:
         "  </script>"
     )
 
-    safe_css = css.replace("</style>", "<\\/style>") + "\nhtml, body { background: #f6f5f2 !important; color: #1a1918 !important; min-height: 100vh; color-scheme: light only; }\n"
+    safe_css = css.replace("</style>", "<\\/style>") + "\nhtml, body { background: var(--bg); color: var(--ink); min-height: 100vh; }\n"
     safe_js = js.replace("</script>", "<\\/script>")
 
     html = html.replace(
@@ -42,7 +42,7 @@ def build_inline_html() -> str:
     )
     html = html.replace(
         "<body>",
-        '<body style="background:#f6f5f2;color:#1a1918;margin:0;min-height:100vh;">',
+        '<body style="background:var(--bg);color:var(--ink);margin:0;min-height:100vh;">',
         1,
     )
     html = html.replace(
@@ -318,7 +318,7 @@ function createEngine(onEvent) {
   const staticMenus = new Map();
   const staticInflight = new Map();
 
-  const settings = storage.readJson("settings.json", { notify_enabled: true });
+  const settings = storage.readJson("settings.json", { notify_enabled: true, theme: "light" });
   const persisted = storage.readJson("tasks.json", { tasks: [], events: [] });
   const tasks = new Map();
   for (const t of persisted.tasks || []) {
@@ -1074,11 +1074,18 @@ function createEngine(onEvent) {
       case "stopScan":
         return stopScan();
       case "getSettings":
-        return { notify_enabled: Boolean(settings.notify_enabled) };
+        return {
+          notify_enabled: Boolean(settings.notify_enabled),
+          theme: settings.theme === "dark" ? "dark" : "light",
+        };
       case "setNotifyEnabled":
         settings.notify_enabled = Boolean(params.enabled);
         storage.writeJson("settings.json", settings);
         return { notify_enabled: settings.notify_enabled };
+      case "setTheme":
+        settings.theme = params.theme === "dark" ? "dark" : "light";
+        storage.writeJson("settings.json", settings);
+        return { theme: settings.theme };
       case "copyText":
         if (typeof Pasteboard !== "undefined") Pasteboard.copyString(String(params.text || ""));
         return { ok: true };

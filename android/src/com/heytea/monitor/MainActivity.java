@@ -9,6 +9,9 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -52,7 +55,7 @@ public class MainActivity extends Activity {
         MonitorService.ensureChannels(this);
 
         webView = new WebView(this);
-        webView.setBackgroundColor(0xFFF6F5F2);
+        applySystemBarsTheme("dark".equals(engine.getTheme()));
         setContentView(webView);
 
         WebSettings settings = webView.getSettings();
@@ -81,6 +84,35 @@ public class MainActivity extends Activity {
 
         requestNotificationPermissionIfNeeded();
         webView.loadUrl("file:///android_asset/www/index.html");
+    }
+
+    @SuppressWarnings("deprecation")
+    private void applySystemBarsTheme(boolean dark) {
+        if (webView != null) {
+            webView.setBackgroundColor(dark ? 0xFF121211 : 0xFFF6F5F2);
+        }
+        Window win = getWindow();
+        if (win == null) return;
+        int barColor = dark ? 0xFF1B1A18 : 0xFFFFFFFF;
+        win.setStatusBarColor(barColor);
+        win.setNavigationBarColor(barColor);
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController ctrl = win.getInsetsController();
+            if (ctrl != null) {
+                int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                ctrl.setSystemBarsAppearance(dark ? 0 : mask, mask);
+            }
+        } else {
+            View decor = win.getDecorView();
+            int flags = decor.getSystemUiVisibility();
+            if (dark) {
+                flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            } else {
+                flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            }
+            decor.setSystemUiVisibility(flags);
+        }
     }
 
     private void requestNotificationPermissionIfNeeded() {
@@ -218,6 +250,7 @@ public class MainActivity extends Activity {
                 case "getSettings": {
                     JSONObject s = new JSONObject();
                     s.put("notify_enabled", engine.isNotifyEnabled());
+                    s.put("theme", engine.getTheme());
                     return s;
                 }
 
@@ -227,6 +260,16 @@ public class MainActivity extends Activity {
                     engine.setNotifyEnabled(en);
                     JSONObject s = new JSONObject();
                     s.put("notify_enabled", engine.isNotifyEnabled());
+                    return s;
+                }
+
+                case "setTheme": {
+                    String theme = params.optString("theme", "light");
+                    engine.setTheme(theme);
+                    final boolean isDark = "dark".equals(engine.getTheme());
+                    runOnUiThread(() -> applySystemBarsTheme(isDark));
+                    JSONObject s = new JSONObject();
+                    s.put("theme", engine.getTheme());
                     return s;
                 }
 

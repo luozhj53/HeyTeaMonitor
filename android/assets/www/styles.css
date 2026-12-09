@@ -1,15 +1,22 @@
 :root {
+  color-scheme: light;
   --bg: #f6f5f2;
   --surface: #ffffff;
   --surface-subtle: #faf9f6;
+  --row-divider: #f0eee9;
   --border: #e6e3dc;
   --border-strong: #d3cec4;
   --ink: #1a1918;
   --ink-secondary: #5c5851;
   --ink-muted: #8a847a;
+  --accent: #1a1918;
+  --accent-ink: #ffffff;
   --ok-bg: #ebf4ee;
+  --ok-surface: #f4faf6;
   --ok-border: #cde2d4;
+  --ok-card-border: #b5d2bf;
   --ok-ink: #1e5b38;
+  --ok-dot: #2f7d52;
   --sold-bg: #f1efe9;
   --sold-border: #e0ddd5;
   --sold-ink: #6a655d;
@@ -17,6 +24,38 @@
   --warn-border: #ead6b0;
   --warn-ink: #82530d;
   --danger-ink: #a1342c;
+  --toast-bg: rgba(26, 25, 24, 0.92);
+  --toast-ink: #ffffff;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121211;
+  --surface: #1b1a18;
+  --surface-subtle: #22211e;
+  --row-divider: #292723;
+  --border: #2e2c28;
+  --border-strong: #413e38;
+  --ink: #eceae4;
+  --ink-secondary: #aba69d;
+  --ink-muted: #7b766e;
+  --accent: #eceae4;
+  --accent-ink: #141312;
+  --ok-bg: #192b21;
+  --ok-surface: #16231c;
+  --ok-border: #284736;
+  --ok-card-border: #2f5440;
+  --ok-ink: #7ec49b;
+  --ok-dot: #58b07f;
+  --sold-bg: #262522;
+  --sold-border: #36342f;
+  --sold-ink: #9c968c;
+  --warn-bg: #2d2416;
+  --warn-border: #4a3b20;
+  --warn-ink: #d9a75a;
+  --danger-ink: #d97a73;
+  --toast-bg: rgba(236, 234, 228, 0.94);
+  --toast-ink: #141312;
 }
 
 *,
@@ -128,6 +167,33 @@ strong,
   background: var(--ok-ink);
 }
 
+.m-icon-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--ink-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.m-icon-btn .icon-sun {
+  display: none;
+}
+
+html[data-theme="dark"] .m-icon-btn .icon-moon {
+  display: none;
+}
+
+html[data-theme="dark"] .m-icon-btn .icon-sun {
+  display: block;
+}
+
 /* ==================== 主区域 ==================== */
 .m-main {
   max-width: 640px;
@@ -175,7 +241,7 @@ strong,
 }
 
 .m-card.has-available {
-  border-color: #b5d2bf;
+  border-color: var(--ok-card-border);
 }
 
 /* ==================== 按钮与输入框 ==================== */
@@ -221,9 +287,9 @@ strong,
 }
 
 .btn-primary {
-  background: var(--ink);
-  color: #ffffff;
-  border: 1px solid var(--ink);
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 1px solid var(--accent);
 }
 
 .btn-primary:disabled {
@@ -360,7 +426,7 @@ strong,
 }
 
 .status-dot.running {
-  background: #2f7d52;
+  background: var(--ok-dot);
 }
 
 .status-dot.backoff {
@@ -448,7 +514,7 @@ strong,
 }
 
 .shop-state-box.state-available {
-  background: #f4faf6;
+  background: var(--ok-surface);
   border-color: var(--ok-border);
 }
 
@@ -593,9 +659,9 @@ strong,
 }
 
 .district-chip.active {
-  background: var(--ink);
-  color: #ffffff;
-  border-color: var(--ink);
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
 }
 
 .m-scan-actions {
@@ -665,8 +731,8 @@ strong,
 }
 
 .m-seg-btn.active {
-  background: var(--ink);
-  color: #ffffff;
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 .scan-res-card {
@@ -697,7 +763,7 @@ strong,
   justify-content: flex-end;
   gap: 8px;
   padding-top: 6px;
-  border-top: 1px solid #f0eee9;
+  border-top: 1px solid var(--row-divider);
 }
 
 /* ==================== 事件记录 ==================== */
@@ -706,7 +772,7 @@ strong,
 }
 
 .event-card.kind-restocked {
-  background: #f4faf6;
+  background: var(--ok-surface);
   border-color: var(--ok-border);
   border-left: 3px solid var(--ok-ink);
 }
@@ -780,8 +846,8 @@ strong,
   height: 16px;
   padding: 0 4px;
   border-radius: 99px;
-  background: var(--ink);
-  color: #ffffff;
+  background: var(--accent);
+  color: var(--accent-ink);
   font-size: 10px;
   line-height: 16px;
   text-align: center;
@@ -933,9 +999,9 @@ strong,
 }
 
 .m-chip-btn.active {
-  background: var(--ink);
-  color: #ffffff;
-  border-color: var(--ink);
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
 }
 
 .m-custom-sec {
@@ -992,7 +1058,7 @@ strong,
 
 .menu-item-row {
   padding: 9px 0;
-  border-bottom: 1px solid #f0eee9;
+  border-bottom: 1px solid var(--row-divider);
 }
 
 .menu-item-row:last-child {
@@ -1096,8 +1162,8 @@ strong,
 }
 
 .m-toast {
-  background: rgba(26, 25, 24, 0.92);
-  color: #ffffff;
+  background: var(--toast-bg);
+  color: var(--toast-ink);
   font-size: 12.5px;
   padding: 8px 14px;
   border-radius: 8px;

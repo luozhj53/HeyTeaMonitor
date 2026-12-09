@@ -83,9 +83,11 @@
         ? nativeCall("startScan", cfg)
         : webFetch("/api/scan/start", { method: "POST", body: JSON.stringify(cfg) }),
     stopScan: () => (isNative ? nativeCall("stopScan") : webFetch("/api/scan/stop", { method: "POST" })),
-    getSettings: () => (isNative ? nativeCall("getSettings") : Promise.resolve({ notify_enabled: false })),
+    getSettings: () => (isNative ? nativeCall("getSettings") : Promise.resolve({ notify_enabled: false, theme: null })),
     setNotifyEnabled: (enabled) =>
       isNative ? nativeCall("setNotifyEnabled", { enabled }) : Promise.resolve({ notify_enabled: enabled }),
+    setTheme: (theme) =>
+      isNative ? nativeCall("setTheme", { theme }) : Promise.resolve({ theme }),
     copyText: (text) => {
       if (isNative) return nativeCall("copyText", { text });
       if (navigator.clipboard && window.isSecureContext) {
@@ -162,6 +164,38 @@
     }
     return false;
   };
+
+  /* ==================== 暗黑模式切换 ==================== */
+  function applyTheme(theme, persistNative = false) {
+    const isDark = theme === "dark";
+    const val = isDark ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", val);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", isDark ? "#1b1a18" : "#ffffff");
+    const btn = $("#btn-theme-toggle");
+    if (btn) btn.title = isDark ? "切换到浅色模式" : "切换到暗黑模式";
+    try {
+      localStorage.setItem("heytea_theme", val);
+    } catch {}
+    if (persistNative && isNative) {
+      backend.setTheme(val).catch(() => {});
+    }
+  }
+
+  function initTheme() {
+    let saved = "light";
+    try {
+      saved = localStorage.getItem("heytea_theme") || "light";
+    } catch {}
+    applyTheme(saved === "dark" ? "dark" : "light", false);
+    const btn = $("#btn-theme-toggle");
+    if (btn) {
+      btn.addEventListener("click", () => {
+        const cur = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+        applyTheme(cur === "dark" ? "light" : "dark", true);
+      });
+    }
+  }
 
   /* ==================== Tab 切换 ==================== */
   const TAB_TITLES = { watch: "特定门店蹲守", scan: "全城扫货", events: "状态变更记录" };
@@ -1139,6 +1173,9 @@
 
       state.areas = areas;
       state.notifyEnabled = Boolean(settings && settings.notify_enabled);
+      if (settings && (settings.theme === "dark" || settings.theme === "light")) {
+        applyTheme(settings.theme, false);
+      }
       renderNotifyToggle();
 
       const wLast = loadRegion("w");
@@ -1165,5 +1202,6 @@
     }
   }
 
+  initTheme();
   boot();
 })();

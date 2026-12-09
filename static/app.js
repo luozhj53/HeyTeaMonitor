@@ -56,6 +56,34 @@
     return data;
   }
 
+  /* ==================== 暗黑模式切换 ==================== */
+  function applyTheme(theme) {
+    const isDark = theme === "dark";
+    document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", isDark ? "#1b1a18" : "#ffffff");
+    const btn = $("#btn-theme-toggle");
+    if (btn) btn.title = isDark ? "切换到浅色模式" : "切换到暗黑模式";
+    try {
+      localStorage.setItem("heytea_theme", isDark ? "dark" : "light");
+    } catch {}
+  }
+
+  function initTheme() {
+    let saved = "light";
+    try {
+      saved = localStorage.getItem("heytea_theme") || "light";
+    } catch {}
+    applyTheme(saved === "dark" ? "dark" : "light");
+    const btn = $("#btn-theme-toggle");
+    if (btn) {
+      btn.addEventListener("click", () => {
+        const cur = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+        applyTheme(cur === "dark" ? "light" : "dark");
+      });
+    }
+  }
+
   /* ==================== Tab 切换 ==================== */
   function switchTab(tab) {
     $$(".tab-btn").forEach((b) => {
@@ -1076,9 +1104,9 @@
       if (state.eventSource) state.eventSource.close();
       setConnState(false, "已退出");
       document.body.innerHTML =
-        '<div style="max-width:420px;margin:18vh auto;padding:28px;background:#fff;border:1px solid #e6e3dc;border-radius:10px;text-align:center;">' +
+        '<div style="max-width:420px;margin:18vh auto;padding:28px;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:10px;text-align:center;">' +
         '<div style="font-size:16px;font-weight:600;margin-bottom:8px;">服务已安全关闭</div>' +
-        '<div style="font-size:13px;color:#6e6a63;">你可以直接关闭此窗口，下次双击桌面/目录快捷方式即可一键重启。</div>' +
+        '<div style="font-size:13px;color:var(--ink-secondary);">你可以直接关闭此窗口，下次双击桌面/目录快捷方式即可一键重启。</div>' +
         "</div>";
       setTimeout(() => {
         try {
@@ -1168,5 +1196,6 @@
     }
   }
 
+  initTheme();
   boot();
 })();

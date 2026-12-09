@@ -1,7 +1,11 @@
 :root {
+  color-scheme: light;
   --bg: #f6f5f2;
   --surface: #ffffff;
   --surface-subtle: #faf9f6;
+  --topbar-bg: rgba(255, 255, 255, 0.94);
+  --hover-bg: #f0eee9;
+  --row-divider: #f0eee9;
   --border: #e6e3dc;
   --border-strong: #d3cec4;
   --ink: #1a1918;
@@ -9,11 +13,15 @@
   --ink-muted: #8a847a;
   --accent: #1a1918;
   --accent-hover: #33312e;
+  --accent-ink: #ffffff;
 
   /* 克制低饱和语义色 */
   --ok-bg: #ebf4ee;
+  --ok-surface: #f5faf7;
   --ok-border: #cde2d4;
+  --ok-card-border: #b7d3c1;
   --ok-ink: #1e5b38;
+  --ok-dot: #2f7d52;
 
   --sold-bg: #f1efe9;
   --sold-border: #e0ddd5;
@@ -24,8 +32,51 @@
   --warn-ink: #82530d;
 
   --danger-ink: #a1342c;
+  --danger-hover-bg: #f9eeee;
+  --backdrop: rgba(26, 25, 24, 0.24);
+  --toast-bg: #1a1918;
+  --toast-ink: #ffffff;
   --radius: 10px;
   --radius-sm: 6px;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121211;
+  --surface: #1b1a18;
+  --surface-subtle: #22211e;
+  --topbar-bg: rgba(27, 26, 24, 0.92);
+  --hover-bg: #292723;
+  --row-divider: #292723;
+  --border: #2e2c28;
+  --border-strong: #413e38;
+  --ink: #eceae4;
+  --ink-secondary: #aba69d;
+  --ink-muted: #7b766e;
+  --accent: #eceae4;
+  --accent-hover: #d8d5cd;
+  --accent-ink: #141312;
+
+  --ok-bg: #192b21;
+  --ok-surface: #16231c;
+  --ok-border: #284736;
+  --ok-card-border: #2f5440;
+  --ok-ink: #7ec49b;
+  --ok-dot: #58b07f;
+
+  --sold-bg: #262522;
+  --sold-border: #36342f;
+  --sold-ink: #9c968c;
+
+  --warn-bg: #2d2416;
+  --warn-border: #4a3b20;
+  --warn-ink: #d9a75a;
+
+  --danger-ink: #d97a73;
+  --danger-hover-bg: #2f1f1e;
+  --backdrop: rgba(0, 0, 0, 0.56);
+  --toast-bg: #eceae4;
+  --toast-ink: #141312;
 }
 
 *,
@@ -62,7 +113,7 @@ strong,
   position: sticky;
   top: 0;
   z-index: 30;
-  background: rgba(255, 255, 255, 0.94);
+  background: var(--topbar-bg);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border);
 }
@@ -181,11 +232,44 @@ strong,
 }
 
 .conn-pill.online .conn-dot {
-  background: #2f7d52;
+  background: var(--ok-dot);
 }
 
 .conn-pill.offline .conn-dot {
   background: #b56c18;
+}
+
+.btn-icon {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--ink-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.btn-icon:hover {
+  background: var(--bg);
+  border-color: var(--border-strong);
+  color: var(--ink);
+}
+
+.btn-icon .icon-sun {
+  display: none;
+}
+
+html[data-theme="dark"] .btn-icon .icon-moon {
+  display: none;
+}
+
+html[data-theme="dark"] .btn-icon .icon-sun {
+  display: block;
 }
 
 /* ==================== 主容器与面板 ==================== */
@@ -290,7 +374,7 @@ strong,
 
 .btn-primary {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--accent-ink);
   border: 1px solid var(--accent);
 }
 
@@ -332,7 +416,7 @@ strong,
 
 .btn-danger-text:hover {
   color: var(--danger-ink);
-  background: #f9eeee;
+  background: var(--danger-hover-bg);
 }
 
 .btn-sm {
@@ -448,7 +532,7 @@ strong,
 }
 
 .shop-pick-row:hover {
-  background: #f0eee9;
+  background: var(--hover-bg);
 }
 
 .shop-pick-left {
@@ -543,9 +627,9 @@ strong,
 }
 
 .chip-btn.active {
-  background: var(--ink);
-  color: #ffffff;
-  border-color: var(--ink);
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
 }
 
 .preset-row {
@@ -608,7 +692,7 @@ strong,
 }
 
 .task-card.has-available {
-  border-color: #b7d3c1;
+  border-color: var(--ok-card-border);
 }
 
 .task-top {
@@ -635,7 +719,7 @@ strong,
 }
 
 .status-dot.running {
-  background: #2f7d52;
+  background: var(--ok-dot);
 }
 
 .status-dot.backoff {
@@ -720,7 +804,7 @@ strong,
 }
 
 .task-shop-row.state-available {
-  background: #f5faf7;
+  background: var(--ok-surface);
   border-color: var(--ok-border);
 }
 
@@ -842,7 +926,7 @@ strong,
 }
 
 .event-row.kind-restocked {
-  background: #f4faf6;
+  background: var(--ok-surface);
   border-color: var(--ok-border);
   border-left: 3px solid var(--ok-ink);
 }
@@ -923,9 +1007,9 @@ strong,
 }
 
 .district-chip.active {
-  background: var(--ink);
-  color: #ffffff;
-  border-color: var(--ink);
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
 }
 
 .scan-controls {
@@ -1068,7 +1152,7 @@ strong,
 }
 
 .data-table tbody tr:hover td {
-  background: #faf9f6;
+  background: var(--surface-subtle);
 }
 
 .cell-shop-name {
@@ -1124,7 +1208,7 @@ strong,
 .drawer-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(26, 25, 24, 0.24);
+  background: var(--backdrop);
   z-index: 50;
 }
 
@@ -1202,7 +1286,7 @@ strong,
   justify-content: space-between;
   gap: 10px;
   padding: 8px 0;
-  border-bottom: 1px solid #f0eee9;
+  border-bottom: 1px solid var(--row-divider);
 }
 
 .menu-item-main {
@@ -1253,8 +1337,8 @@ strong,
 }
 
 .toast {
-  background: var(--ink);
-  color: #ffffff;
+  background: var(--toast-bg);
+  color: var(--toast-ink);
   font-size: 12.5px;
   padding: 9px 14px;
   border-radius: 7px;

@@ -72,6 +72,7 @@ public class MonitorEngine {
     private final AtomicBoolean scanCancelled = new AtomicBoolean(false);
 
     private volatile boolean notifyEnabled;
+    private volatile String theme;
     private final ExecutorService pollWorkers = Executors.newCachedThreadPool();
 
     private MonitorEngine(Context appContext) {
@@ -80,6 +81,7 @@ public class MonitorEngine {
         this.storeFile = new File(appContext.getFilesDir(), "tasks.json");
         this.prefs = appContext.getSharedPreferences("heytea_prefs", Context.MODE_PRIVATE);
         this.notifyEnabled = prefs.getBoolean("notify_enabled", true);
+        this.theme = prefs.getString("theme", "light");
         this.scanState = createIdleScanState();
         loadPersisted();
     }
@@ -112,6 +114,16 @@ public class MonitorEngine {
     public void setNotifyEnabled(boolean enabled) {
         this.notifyEnabled = enabled;
         prefs.edit().putBoolean("notify_enabled", enabled).apply();
+    }
+
+    public String getTheme() {
+        return "dark".equals(theme) ? "dark" : "light";
+    }
+
+    public void setTheme(String value) {
+        String clean = "dark".equals(value) ? "dark" : "light";
+        this.theme = clean;
+        prefs.edit().putString("theme", clean).apply();
     }
 
     public int getActiveWorkCount() {
