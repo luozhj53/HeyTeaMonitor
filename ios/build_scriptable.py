@@ -105,8 +105,11 @@ const PROVINCE_ORDER = Object.values(PROVINCE_PREFIX_MAP).concat(["其他地区"
 
 function scheduleAfter(ms, fn) {
   const delayMs = Math.max(10, Math.round(Number(ms) || 10));
-  if (typeof Timer !== "undefined" && typeof Timer.schedule === "function") {
-    const t = Timer.schedule(delayMs, false, fn);
+  if (typeof Timer !== "undefined") {
+    const t = new Timer();
+    t.timeInterval = delayMs;
+    t.repeats = false;
+    t.schedule(fn);
     return () => {
       try { t.invalidate(); } catch (_) {}
     };
@@ -226,29 +229,31 @@ class RateLimitError extends Error {
 
 function createStorage() {
   if (typeof FileManager !== "undefined") {
-    const fm = FileManager.local();
-    const root = fm.joinPath(fm.documentsDirectory(), "HeyTeaMonitor");
-    const cacheDir = fm.joinPath(root, "static_menu_cache");
-    if (!fm.fileExists(root)) fm.createDirectory(root, true);
-    if (!fm.fileExists(cacheDir)) fm.createDirectory(cacheDir, true);
-    return {
-      readJson(name, fallback) {
-        const p = fm.joinPath(root, name);
-        if (!fm.fileExists(p)) return fallback;
-        try { return JSON.parse(fm.readString(p)); } catch (_) { return fallback; }
-      },
-      writeJson(name, obj) {
-        try { fm.writeString(fm.joinPath(root, name), JSON.stringify(obj)); } catch (_) {}
-      },
-      readCache(key) {
-        const p = fm.joinPath(cacheDir, key + ".json");
-        if (!fm.fileExists(p)) return null;
-        try { return JSON.parse(fm.readString(p)); } catch (_) { return null; }
-      },
-      writeCache(key, obj) {
-        try { fm.writeString(fm.joinPath(cacheDir, key + ".json"), JSON.stringify(obj)); } catch (_) {}
-      },
-    };
+    try {
+      const fm = FileManager.local();
+      const root = fm.joinPath(fm.documentsDirectory(), "HeyTeaMonitor");
+      const cacheDir = fm.joinPath(root, "static_menu_cache");
+      if (!fm.fileExists(root)) fm.createDirectory(root, true);
+      if (!fm.fileExists(cacheDir)) fm.createDirectory(cacheDir, true);
+      return {
+        readJson(name, fallback) {
+          const p = fm.joinPath(root, name);
+          if (!fm.fileExists(p)) return fallback;
+          try { return JSON.parse(fm.readString(p)); } catch (_) { return fallback; }
+        },
+        writeJson(name, obj) {
+          try { fm.writeString(fm.joinPath(root, name), JSON.stringify(obj)); } catch (_) {}
+        },
+        readCache(key) {
+          const p = fm.joinPath(cacheDir, key + ".json");
+          if (!fm.fileExists(p)) return null;
+          try { return JSON.parse(fm.readString(p)); } catch (_) { return null; }
+        },
+        writeCache(key, obj) {
+          try { fm.writeString(fm.joinPath(cacheDir, key + ".json"), JSON.stringify(obj)); } catch (_) {}
+        },
+      };
+    } catch (_) {}
   }
   const mem = new Map();
   return {
@@ -261,17 +266,26 @@ function createStorage() {
 
 const IS_SCRIPTABLE_HOST = typeof Script !== "undefined" && typeof WebView !== "undefined";
 
+function withTimeout(promise, ms) {
+  let cancel = null;
+  const timeoutPromise = new Promise((_, reject) => {
+    cancel = scheduleAfter(ms, () => reject(new Error("请求超时")));
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => {
+    if (cancel) cancel();
+  });
+}
+
 async function httpRequestJson(method, url, headers, bodyObj) {
   const t0 = Date.now();
   if (IS_SCRIPTABLE_HOST && typeof Request !== "undefined") {
     const req = new Request(url);
     req.method = method;
     req.headers = headers || {};
-    req.timeoutInterval = 15;
     if (bodyObj !== undefined && bodyObj !== null && method === "POST") {
       req.body = typeof bodyObj === "string" ? bodyObj : JSON.stringify(bodyObj);
     }
-    const text = await req.loadString();
+    const text = await withTimeout(req.loadString(), 15000);
     const latencyMs = Date.now() - t0;
     const status = (req.response && req.response.statusCode) || 200;
     if (status === 403 || status === 429) {
@@ -280,11 +294,14 @@ async function httpRequestJson(method, url, headers, bodyObj) {
     if (status >= 400) throw new Error(`接口返回 HTTP ${status}`);
     return { json: JSON.parse(text), latencyMs };
   }
-  const resp = await fetch(url, {
-    method,
-    headers: headers || {},
-    body: bodyObj !== undefined && bodyObj !== null && method === "POST" ? JSON.stringify(bodyObj) : undefined,
-  });
+  const resp = await withTimeout(
+    fetch(url, {
+      method,
+      headers: headers || {},
+      body: bodyObj !== undefined && bodyObj !== null && method === "POST" ? JSON.stringify(bodyObj) : undefined,
+    }),
+    15000
+  );
   const latencyMs = Date.now() - t0;
   if (resp.status === 403 || resp.status === 429) {
     throw new RateLimitError(resp.status, `触发接口限流 (HTTP ${resp.status})`);
@@ -1152,16 +1169,17 @@ async function runScriptableApp() {
     pumpCancel = scheduleAfter(delayMs, async () => {
       if (!alive) return;
       await drainOutbox();
-      if (alive) schedulePump(120);
+      if (alive) schedulePump(150);
     });
   }
 
   try {
     // Load clean HTML with zero navigation interception so WKWebView never cancels rendering
     await wv.loadHTML(INLINE_HTML);
-    // Start non-intrusive serial bridge pump right as WebView is presented
+    // Present standard sheet (avoids iOS 17/18 fullscreen modal black-screen bug) then start bridge pump
+    const presentation = wv.present(false);
     schedulePump(150);
-    await wv.present(true);
+    await presentation;
   } catch (err) {
     if (typeof Alert !== "undefined") {
       const a = new Alert();
