@@ -18,13 +18,32 @@ def build_inline_html() -> str:
     html = html.replace('<link rel="apple-touch-icon" href="apple-touch-icon.png" />\n', "")
     html = html.replace('<link rel="manifest" href="manifest.webmanifest" />\n', "")
 
-    # Inject Scriptable flag + inline CSS & JS safely (escape </script> and </style> just in case)
-    safe_css = css.replace("</style>", "<\\/style>")
+    # Force light color-scheme & explicit warm background so iOS Dark Mode never paints a black WKWebView
+    ios_head_patch = (
+        '<meta name="color-scheme" content="light only" />\n'
+        "  <script>\n"
+        "    window.__IOS_SCRIPTABLE__ = true;\n"
+        "    window.__bridgeOutbox = [];\n"
+        "    window.addEventListener('error', function(e) {\n"
+        "      var d = document.createElement('div');\n"
+        "      d.style.cssText = 'position:fixed;left:8px;right:8px;top:60px;z-index:9999;background:#faf2e3;color:#82530d;border:1px solid #ead6b0;padding:8px 10px;border-radius:8px;font-size:12px;';\n"
+        "      d.textContent = '页面脚本错误: ' + (e.message || e);\n"
+        "      if (document.body) document.body.appendChild(d);\n"
+        "    });\n"
+        "  </script>"
+    )
+
+    safe_css = css.replace("</style>", "<\\/style>") + "\nhtml, body { background: #f6f5f2 !important; color: #1a1918 !important; min-height: 100vh; color-scheme: light only; }\n"
     safe_js = js.replace("</script>", "<\\/script>")
 
     html = html.replace(
         '<link rel="stylesheet" href="styles.css" />',
-        f"<script>window.__IOS_SCRIPTABLE__ = true;</script>\n  <style>\n{safe_css}\n  </style>",
+        f"{ios_head_patch}\n  <style>\n{safe_css}\n  </style>",
+    )
+    html = html.replace(
+        "<body>",
+        '<body style="background:#f6f5f2;color:#1a1918;margin:0;min-height:100vh;">',
+        1,
     )
     html = html.replace(
         '<script src="app.js"></script>',
@@ -85,13 +104,14 @@ const PROVINCE_PREFIX_MAP = {
 const PROVINCE_ORDER = Object.values(PROVINCE_PREFIX_MAP).concat(["其他地区"]);
 
 function scheduleAfter(ms, fn) {
+  const delayMs = Math.max(10, Math.round(Number(ms) || 10));
   if (typeof Timer !== "undefined" && typeof Timer.schedule === "function") {
-    const t = Timer.schedule(Math.max(0.01, ms / 1000), false, fn);
+    const t = Timer.schedule(delayMs, false, fn);
     return () => {
       try { t.invalidate(); } catch (_) {}
     };
   }
-  const id = setTimeout(fn, ms);
+  const id = setTimeout(fn, delayMs);
   return () => clearTimeout(id);
 }
 
@@ -1126,29 +1146,21 @@ async function runScriptableApp() {
     }
   }
 
-  wv.shouldAllowRequest = (request) => {
-    const url = (request && request.url) || "";
-    if (url.startsWith("heytea-bridge://")) {
-      scheduleAfter(10, () => { drainOutbox(); });
-      return false;
-    }
-    return true;
-  };
-
-  let heartbeatCancel = null;
-  function startHeartbeat() {
+  let pumpCancel = null;
+  function schedulePump(delayMs) {
     if (!alive) return;
-    heartbeatCancel = scheduleAfter(350, () => {
+    pumpCancel = scheduleAfter(delayMs, async () => {
       if (!alive) return;
-      drainOutbox();
-      startHeartbeat();
+      await drainOutbox();
+      if (alive) schedulePump(120);
     });
   }
 
   try {
+    // Load clean HTML with zero navigation interception so WKWebView never cancels rendering
     await wv.loadHTML(INLINE_HTML);
-    drainOutbox();
-    startHeartbeat();
+    // Start non-intrusive serial bridge pump right as WebView is presented
+    schedulePump(150);
     await wv.present(true);
   } catch (err) {
     if (typeof Alert !== "undefined") {
@@ -1161,7 +1173,7 @@ async function runScriptableApp() {
     throw err;
   } finally {
     alive = false;
-    if (heartbeatCancel) heartbeatCancel();
+    if (pumpCancel) pumpCancel();
     engine.shutdown();
     if (typeof Script !== "undefined" && typeof Script.complete === "function") {
       Script.complete();

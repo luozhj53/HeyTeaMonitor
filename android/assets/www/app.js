@@ -11,19 +11,6 @@
     window.__bridgeOutbox = [];
   }
 
-  let flushScheduled = false;
-  function flushScriptableBridge() {
-    if (flushScheduled) return;
-    flushScheduled = true;
-    setTimeout(() => {
-      flushScheduled = false;
-      if (!window.__bridgeOutbox || !window.__bridgeOutbox.length) return;
-      try {
-        window.location.href = "heytea-bridge://flush?t=" + Date.now();
-      } catch {}
-    }, 0);
-  }
-
   window.__onNativeResponse = (reqId, ok, payload) => {
     const entry = pendingCalls.get(reqId);
     if (!entry) return;
@@ -41,7 +28,6 @@
           window.AndroidBridge.invoke(id, action, JSON.stringify(params));
         } else if (isScriptable) {
           window.__bridgeOutbox.push({ id, action, params });
-          flushScriptableBridge();
         }
       } catch (err) {
         pendingCalls.delete(id);
