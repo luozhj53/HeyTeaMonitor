@@ -22,7 +22,7 @@ if not %errorlevel%==0 (
 
 where pythonw >nul 2>nul
 if %errorlevel%==0 (
-    start "" pythonw "%~dp0launcher.py"
+    start "" pythonw "%~dp0launcher.py" %*
 ) else (
-    start "" python "%~dp0launcher.py"
+    start "" python "%~dp0launcher.py" %*
 )

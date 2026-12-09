@@ -52,8 +52,8 @@ strong,
   position: sticky;
   top: 0;
   z-index: 20;
-  height: 52px;
-  padding: 0 14px;
+  height: calc(52px + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) 14px 0;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   display: flex;
@@ -132,7 +132,7 @@ strong,
 .m-main {
   max-width: 640px;
   margin: 0 auto;
-  padding: 12px 12px 78px;
+  padding: 12px 12px calc(78px + env(safe-area-inset-bottom, 0px));
 }
 
 .m-view {
@@ -744,7 +744,7 @@ strong,
   right: 0;
   bottom: 0;
   z-index: 25;
-  height: 58px;
+  height: calc(58px + env(safe-area-inset-bottom, 0px));
   background: var(--surface);
   border-top: 1px solid var(--border);
   display: grid;
@@ -808,8 +808,8 @@ strong,
 }
 
 .m-sheet-header {
-  height: 54px;
-  padding: 0 14px;
+  height: calc(54px + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) 14px 0;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   display: flex;
@@ -848,7 +848,7 @@ strong,
 }
 
 .m-sheet-footer {
-  padding: 10px 14px;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
   background: var(--surface);
   border-top: 1px solid var(--border);
   flex-shrink: 0;
@@ -1074,7 +1074,7 @@ strong,
 .m-toast-host {
   position: fixed;
   left: 50%;
-  bottom: 72px;
+  bottom: calc(72px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   z-index: 90;
   display: flex;
@@ -1082,6 +1082,17 @@ strong,
   align-items: center;
   gap: 6px;
   pointer-events: none;
+}
+
+/* iOS Safari / WebKit: prevent auto-zoom on input focus and clean native select styling */
+@supports (-webkit-touch-callout: none) {
+  .m-input {
+    font-size: 16px;
+  }
+  select.m-input {
+    background-color: var(--surface);
+    color: var(--ink);
+  }
 }
 
 .m-toast {

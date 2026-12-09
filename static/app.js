@@ -1116,11 +1116,31 @@
   /* ==================== 启动初始化 ==================== */
   async function boot() {
     try {
-      const [areas, taskData, scanData] = await Promise.all([
+      const [areas, taskData, scanData, healthData] = await Promise.all([
         api("/api/areas"),
         api("/api/tasks"),
         api("/api/scan/status"),
+        api("/api/health").catch(() => null),
       ]);
+
+      if (healthData && healthData.lan_mode && healthData.mobile_url) {
+        const lanBtn = $("#btn-lan-url");
+        if (lanBtn) {
+          lanBtn.hidden = false;
+          lanBtn.title = `手机访问：${healthData.mobile_url}`;
+          lanBtn.addEventListener("click", async () => {
+            const url = healthData.mobile_url;
+            try {
+              if (navigator.clipboard && window.isSecureContext) {
+                await navigator.clipboard.writeText(url);
+                toast(`已复制手机访问地址：${url}`);
+                return;
+              }
+            } catch {}
+            window.prompt("复制此地址到 iPhone Safari 打开（可添加到主屏幕）：", url);
+          });
+        }
+      }
 
       state.areas = areas;
       const wLast = getLastRegion("watch");

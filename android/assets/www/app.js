@@ -1,9 +1,32 @@
 (() => {
   "use strict";
 
-  const isNative = typeof window.AndroidBridge !== "undefined";
+  const isAndroid = typeof window.AndroidBridge !== "undefined";
+  const isScriptable = Boolean(window.__IOS_SCRIPTABLE__);
+  const isNative = isAndroid || isScriptable;
   const pendingCalls = new Map();
   let nextReqId = 1;
+
+  if (isScriptable && !Array.isArray(window.__bridgeOutbox)) {
+    window.__bridgeOutbox = [];
+  }
+
+  let flushScheduled = false;
+  function flushScriptableBridge() {
+    if (flushScheduled) return;
+    flushScheduled = true;
+    setTimeout(() => {
+      flushScheduled = false;
+      if (!window.__bridgeOutbox || !window.__bridgeOutbox.length) return;
+      try {
+        const frame = document.createElement("iframe");
+        frame.style.display = "none";
+        frame.src = "heytea-bridge://flush?t=" + Date.now();
+        document.documentElement.appendChild(frame);
+        setTimeout(() => frame.remove(), 80);
+      } catch {}
+    }, 0);
+  }
 
   window.__onNativeResponse = (reqId, ok, payload) => {
     const entry = pendingCalls.get(reqId);
@@ -18,7 +41,12 @@
       const id = nextReqId++;
       pendingCalls.set(id, { resolve, reject });
       try {
-        window.AndroidBridge.invoke(id, action, JSON.stringify(params));
+        if (isAndroid) {
+          window.AndroidBridge.invoke(id, action, JSON.stringify(params));
+        } else if (isScriptable) {
+          window.__bridgeOutbox.push({ id, action, params });
+          flushScriptableBridge();
+        }
       } catch (err) {
         pendingCalls.delete(id);
         reject(err);
@@ -78,8 +106,27 @@
       isNative ? nativeCall("setNotifyEnabled", { enabled }) : Promise.resolve({ notify_enabled: enabled }),
     copyText: (text) => {
       if (isNative) return nativeCall("copyText", { text });
-      if (navigator.clipboard) return navigator.clipboard.writeText(text);
-      return Promise.resolve();
+      if (navigator.clipboard && window.isSecureContext) {
+        return navigator.clipboard.writeText(text);
+      }
+      return new Promise((resolve, reject) => {
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          ta.setSelectionRange(0, text.length);
+          const ok = document.execCommand("copy");
+          ta.remove();
+          if (ok) resolve();
+          else reject(new Error("copy failed"));
+        } catch (err) {
+          reject(err);
+        }
+      });
     },
   };
 

@@ -5,14 +5,15 @@ import csv
 import io
 import json
 import os
+import platform
 import signal
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -98,7 +99,20 @@ class StartScanRequest(BaseModel):
 
 @app.get("/api/health")
 async def health() -> dict[str, Any]:
-    return {"ok": True, "service": "heytea-monitor", "version": "1.0.0", "pid": os.getpid()}
+    listen_host = os.environ.get("HEYTEA_LISTEN_HOST", "127.0.0.1")
+    listen_port = os.environ.get("HEYTEA_LISTEN_PORT", "18765")
+    lan_ip = os.environ.get("HEYTEA_LAN_IP", "")
+    lan_mode = listen_host == "0.0.0.0"
+    mobile_url = f"http://{lan_ip}:{listen_port}/mobile/" if (lan_mode and lan_ip) else None
+    return {
+        "ok": True,
+        "service": "heytea-monitor",
+        "version": "1.1.0",
+        "pid": os.getpid(),
+        "platform": platform.system(),
+        "lan_mode": lan_mode,
+        "mobile_url": mobile_url,
+    }
 
 
 @app.get("/api/areas")
@@ -305,5 +319,9 @@ if MOBILE_DIR.exists():
 
 
 @app.get("/")
-async def index() -> FileResponse:
+async def index(request: Request, desktop: int = 0):
+    ua = (request.headers.get("user-agent") or "").lower()
+    is_mobile_ua = any(k in ua for k in ("iphone", "ipod", "android", "mobile"))
+    if is_mobile_ua and not desktop and MOBILE_DIR.exists():
+        return RedirectResponse(url="/mobile/", status_code=302)
     return FileResponse(STATIC_DIR / "index.html")
